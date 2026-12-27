@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analytics</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#14161f;color:#e8ecf7;padding:24px}
+.box{background:#1e2130;border:1px solid #2a2f45;border-radius:14px;padding:18px;margin-bottom:16px}
+input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2a2f45;background:#14161f;color:#e8ecf7}
+button{background:#d9a441;color:#0a1436;font-weight:700;border:0;cursor:pointer}
+.nums{display:flex;gap:16px;flex-wrap:wrap}.nums div{flex:1;min-width:140px}.nums b{display:block;font-size:30px;color:#d9a441}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid #2a2f45;text-align:left}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="login" class="box">
+  <h2>Painel</h2>
+  <input id="em" type="email" placeholder="E-mail"> <input id="pw" type="password" placeholder="Senha">
+  <button onclick="entrar()">Entrar</button> <span id="msg"></span>
+</div>
+
+<div id="painel" hidden>
+  <div class="box nums">
+    <div><span>Visitas totais</span><b id="n-visitas">0</b></div>
+    <div><span>Visitantes únicos</span><b id="n-uni">0</b></div>
+    <div><span>Ativos nos últimos 5 min</span><b id="n-ativos">0</b></div>
+  </div>
+  <div class="box"><h3>Países</h3><table><tr><th>País</th><th>Visitantes</th></tr><tbody id="paises"></tbody></table></div>
+  <div class="box"><h3>Partidas online (últimas 200)</h3>
+    <table><tr><th>Data</th><th>Você</th><th>Adversário</th><th>Modo</th></tr><tbody id="partidas"></tbody></table>
+  </div>
+  <button onclick="sb.auth.signOut().then(()=>location.reload())">Sair</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://hyvyddryogdapjxlvxsz.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh5dnlkZHJ5b2dkYXBqeGx2eHN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNDkzNzIsImV4cCI6MjExMzcyNTM3Mn0.mh1SkZvw6VMsTHwfWUoiAGnnSOaNWCi_cC6KOKOOb3Q');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function entrar(){
+  const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
+  if(error){$('msg').textContent='Login inválido';return;}
+  carregar();
+}
+async function carregar(){
+  const {data,error}=await sb.rpc('admin_stats');
+  if(error){$('msg').textContent='Sem permissão de admin';return;}
+  $('login').hidden=true;$('painel').hidden=false;
+  $('n-visitas').textContent=data.visitas;
+  $('n-uni').textContent=data.visitantes_unicos;
+  $('n-ativos').textContent=data.ativos_5min;
+  $('paises').innerHTML=data.paises.map(p=>`<tr><td>${esc(p.country)}</td><td>${p.visitantes}</td></tr>`).join('');
+  $('partidas').innerHTML=data.partidas_online.map(p=>`<tr><td>${new Date(p.created_at).toLocaleString('pt-BR')}</td><td>${esc(p.my_nick)}</td><td>${esc(p.opp_name)}</td><td>${esc(p.mode)}</td></tr>`).join('');
+}
+sb.auth.getSession().then(({data})=>{if(data.session)carregar();});
+</script>
+</body>
+</html>

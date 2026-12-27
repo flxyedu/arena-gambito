@@ -1,5 +1,3 @@
-// Registra uma visita no Supabase. O país vem do próprio Netlify (context.geo),
-// então o visitante não consegue enviar um país falso. Nenhum IP é guardado.
 export default async (req: Request, context: any) => {
   if (req.method !== "POST") {
     return new Response("Método não permitido", { status: 405 });
@@ -22,7 +20,7 @@ export default async (req: Request, context: any) => {
   if (!url || !key) return new Response("configuração ausente", { status: 500 });
 
   try {
-    await fetch(`${url}/rest/v1/visits`, {
+    const res = await fetch(`${url}/rest/v1/visits`, {
       method: "POST",
       headers: {
         apikey: key,
@@ -32,8 +30,15 @@ export default async (req: Request, context: any) => {
       },
       body: JSON.stringify({ visitor_id: visitor, country, page }),
     });
-  } catch (_) {
-    return new Response("falha ao gravar", { status: 502 });
+
+    if (!res.ok) {
+      const detalhe = await res.text();
+      console.error("Supabase recusou a visita:", res.status, detalhe);
+      return new Response(`erro ${res.status}: ${detalhe}`, { status: 502 });
+    }
+  } catch (err) {
+    console.error("Falha de rede:", err);
+    return new Response("falha de rede", { status: 502 });
   }
 
   return new Response("ok");
